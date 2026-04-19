@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StatWise Lab</title>
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue:       #2563eb;
+      --blue-deep:  #1d4ed8;
+      --blue-mid:   #3b82f6;
+      --blue-pale:  #eff6ff;
+      --blue-pale2: #dbeafe;
+      --green:      #10b981;
+      --amber:      #f59e0b;
+      --red:        #ef4444;
+      --ink:        #0f172a;
+      --ink2:       #1e293b;
+      --ink3:       #334155;
+      --muted:      #64748b;
+      --muted-light:#94a3b8;
+      --border:     #e2e8f0;
+      --bg:         #ffffff;
+      --bg2:        #f8fafc;
+      --bg3:        #f1f5f9;
+      --radius:     10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+    }
+    html, body { height: 100%; overflow: hidden; background: var(--bg2); color: var(--ink); font-family: var(--font); font-size: 14px; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Layout ─────────────────────────────────────────────────────── */
+    .app        { display: flex; height: 100vh; overflow: hidden; }
+    .sidebar    { width: 260px; flex-shrink: 0; background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .main       { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+    /* ── Sidebar ────────────────────────────────────────────────────── */
+    .sidebar-header { padding: 18px 16px 14px; border-bottom: 1px solid var(--border); }
+    .logo           { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
+    .logo-icon      { width: 32px; height: 32px; background: var(--blue); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+    .logo-icon svg  { width: 16px; height: 16px; color: white; stroke: white; fill: none; }
+    .logo-text      { font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: -0.3px; }
+    .logo-sub       { font-size: 11px; color: var(--muted-light); font-family: var(--mono); }
+
+    .sidebar-section        { padding: 12px 12px 0; }
+    .sidebar-label          { font-size: 10px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-light); margin-bottom: 6px; padding: 0 4px; }
+    .dataset-card           { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 4px; }
+    .dataset-card.empty     { border-style: dashed; text-align: center; color: var(--muted-light); font-size: 12px; padding: 16px; cursor: pointer; transition: all .15s; }
+    .dataset-card.empty:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-pale); }
+    .dataset-filename       { font-size: 12px; font-weight: 600; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dataset-meta           { font-size: 11px; color: var(--muted-light); font-family: var(--mono); margin-top: 2px; }
+    .dataset-badge          { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-family: var(--mono); padding: 2px 7px; border-radius: 20px; margin-top: 5px; }
+    .badge-green            { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .badge-amber            { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+    .badge-blue             { background: var(--blue-pale); color: var(--blue); border: 1px solid var(--blue-pale2); }
+
+    .objective-box          { background: var(--blue-pale); border: 1px solid var(--blue-pale2); border-radius: 8px; padding: 9px 12px; margin-top: 4px; }
+    .objective-label        { font-size: 9px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--blue); margin-bottom: 3px; }
+    .objective-text         { font-size: 12px; color: var(--ink3); line-height: 1.5; }
+
+    .warning-list           { list-style: none; margin-top: 4px; }
+    .warning-list li        { font-size: 11px; color: #92400e; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 5px 8px; margin-bottom: 4px; line-height: 1.4; }
+
+    .cleaning-list          { list-style: none; margin-top: 4px; }
+    .cleaning-list li       { font-size: 11px; color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 5px 8px; margin-bottom: 4px; line-height: 1.4; }
+
+    .sidebar-actions        { margin-top: auto; padding: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .btn                    { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; transition: all .15s; }
+    .btn-primary            { background: var(--blue); color: white; box-shadow: 0 2px 12px rgba(37,99,235,.2); }
+    .btn-primary:hover      { background: var(--blue-deep); transform: translateY(-1px); }
+    .btn-ghost              { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover        { background: var(--bg3); color: var(--ink3); }
+    .btn-danger             { background: transparent; color: var(--red); border: 1px solid #fecaca; }
+    .btn-danger:hover       { background: #fef2f2; }
+    .btn-full               { width: 100%; }
+
+    /* ── Upload area ────────────────────────────────────────────────── */
+    .upload-area            { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 1.5px dashed var(--border); border-radius: 8px; cursor: pointer; transition: all .15s; color: var(--muted); font-size: 12px; }
+    .upload-area:hover      { border-color: var(--blue); color: var(--blue); background: var(--blue-pale); }
+    .upload-area svg        { width: 16px; height: 16px; flex-shrink: 0; }
+    #file-input             { display: none; }
+
+    /* ── Chat area ──────────────────────────────────────────────────── */
+    .chat-header            { padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .chat-title             { font-size: 13px; font-weight: 600; color: var(--ink3); }
+    .chat-meta              { font-size: 11px; color: var(--muted-light); font-family: var(--mono); }
+    .model-badge            { font-size: 10px; font-family: var(--mono); background: var(--bg3); border: 1px solid var(--border); color: var(--muted); padding: 3px 8px; border-radius: 20px; }
+
+    .messages               { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .messages-empty         { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted-light); text-align: center; padding: 40px; }
+    .messages-empty h3      { font-size: 18px; font-weight: 700; color: var(--ink3); margin-bottom: 8px; }
+    .messages-empty p       { font-size: 13px; line-height: 1.6; max-width: 380px; }
+
+    /* ── Message bubbles ────────────────────────────────────────────── */
+    .msg                    { display: flex; gap: 10px; animation: fadeUp .2s ease both; }
+    .msg.user               { flex-direction: row-reverse; }
+    .msg-avatar             { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 2px; }
+    .msg.user .msg-avatar   { background: linear-gradient(135deg, var(--blue-mid), var(--blue)); color: white; }
+    .msg.assistant .msg-avatar { background: var(--blue-pale); border: 1px solid var(--blue-pale2); color: var(--blue); font-size: 9px; font-family: var(--mono); }
+    .msg-body               { max-width: 78%; }
+    .msg-label              { font-size: 10px; font-family: var(--mono); color: var(--muted-light); margin-bottom: 4px; }
+    .msg.user .msg-label    { text-align: right; }
+
+    .bubble                 { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; line-height: 1.65; color: var(--ink3); }
+    .msg.user .bubble       { background: var(--blue); border-color: var(--blue); color: white; border-radius: 12px 12px 3px 12px; }
+    .msg.assistant .bubble  { border-radius: 12px 12px 12px 3px; }
+
+    /* Thinking indicator */
+    .thinking               { display: flex; gap: 4px; align-items: center; padding: 12px 16px; }
+    .dot                    { width: 7px; height: 7px; border-radius: 50%; background: var(--blue-light, #60a5fa); animation: bounce 1.2s ease infinite; }
+    .dot:nth-child(2)       { animation-delay: .2s; }
+    .dot:nth-child(3)       { animation-delay: .4s; }
+
+    /* ── Analysis result card ───────────────────────────────────────── */
+    .result-card            { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 8px; }
+    .result-header          { background: var(--bg3); border-bottom: 1px solid var(--border); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; }
+    .result-test-name       { font-size: 12px; font-weight: 700; color: var(--ink3); display: flex; align-items: center; gap: 6px; }
+    .sig-badge              { font-size: 10px; font-family: var(--mono); padding: 2px 8px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px; }
+    .sig-badge.sig          { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .sig-badge.not-sig      { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .result-body            { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+    .stats-grid             { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .stat-cell              { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .stat-label             { font-size: 9px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted-light); margin-bottom: 3px; }
+    .stat-value             { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--ink); }
+    .stat-value.sig         { color: var(--green); }
+
+    .section-label          { font-size: 9px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted-light); margin-bottom: 5px; }
+    .plain-english          { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.65; color: var(--ink3); }
+    .apa-box                { background: var(--blue-pale); border: 1px solid var(--blue-pale2); border-left: 3px solid var(--blue); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.75; color: var(--ink3); }
+    .limitations-box        { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px 12px; }
+    .limitations-box ul     { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .limitations-box li     { font-size: 12px; color: #92400e; line-height: 1.5; }
+    .limitations-box li::before { content: "⚠ "; }
+    .next-steps-box         { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .next-steps-box ul      { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .next-steps-box li      { font-size: 12px; color: var(--ink3); line-height: 1.5; cursor: pointer; padding: 4px 8px; border-radius: 5px; transition: background .1s; }
+    .next-steps-li          { font-size: 12px; color: var(--ink3); line-height: 1.5; cursor: pointer; padding: 4px 8px; border-radius: 5px; transition: background .1s; }
+    .next-steps-li:hover    { background: var(--blue-pale); color: var(--blue); }
+    .next-steps-li::before  { content: "→ "; color: var(--blue); font-weight: 600; }
+    .reasoning-toggle       { font-size: 11px; color: var(--muted); cursor: pointer; background: none; border: none; padding: 2px 4px; display: flex; align-items: center; gap: 4px; }
+    .reasoning-toggle:hover { color: var(--ink3); }
+    .reasoning-text         { font-size: 12px; color: var(--muted); line-height: 1.6; padding: 8px 0 0 12px; border-left: 2px solid var(--blue-pale2); margin-top: 4px; }
+    .charts-grid            { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .charts-grid.single     { grid-template-columns: 1fr; }
+    .chart-wrap             { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .chart-title-bar        { background: var(--bg3); border-bottom: 1px solid var(--border); padding: 5px 10px; font-size: 10px; font-family: var(--mono); color: var(--muted); }
+    .chart-wrap img         { width: 100%; height: auto; display: block; }
+    .code-block             { background: #0f172a; border-radius: 8px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; color: #94a3b8; overflow-x: auto; }
+
+    /* ── Conversation bubble markdown ───────────────────────────────── */
+    .bubble strong          { font-weight: 700; }
+    .bubble em              { font-style: italic; }
+    .bubble ul, .bubble ol  { padding-left: 18px; margin: 6px 0; }
+    .bubble li              { margin-bottom: 3px; line-height: 1.55; }
+    .bubble code            { font-family: var(--mono); font-size: 11.5px; background: var(--bg3); padding: 1px 5px; border-radius: 4px; }
+
+    /* ── Input bar ──────────────────────────────────────────────────── */
+    .input-area             { padding: 12px 20px 16px; background: var(--bg); border-top: 1px solid var(--border); flex-shrink: 0; }
+    .quick-chips            { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .chip                   { font-size: 11px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 20px; background: var(--bg2); color: var(--muted); cursor: pointer; transition: all .1s; }
+    .chip:hover             { border-color: var(--blue); color: var(--blue); background: var(--blue-pale); }
+    .input-row              { display: flex; gap: 8px; align-items: flex-end; }
+    .input-box              { flex: 1; background: var(--bg2); border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-family: var(--font); color: var(--ink); resize: none; outline: none; min-height: 44px; max-height: 150px; line-height: 1.5; transition: border-color .15s, box-shadow .15s; }
+    .input-box:focus        { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.08); }
+    .input-box::placeholder { color: var(--muted-light); }
+    .send-btn               { width: 40px; height: 40px; border-radius: 10px; background: var(--blue); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .15s; box-shadow: 0 2px 12px rgba(37,99,235,.25); }
+    .send-btn:hover         { background: var(--blue-deep); transform: translateY(-1px); }
+    .send-btn:disabled      { background: var(--bg3); box-shadow: none; cursor: not-allowed; }
+    .send-btn svg           { width: 16px; height: 16px; stroke: white; fill: none; }
+    .send-btn:disabled svg  { stroke: var(--muted-light); }
+    .input-hint             { font-size: 10px; font-family: var(--mono); color: var(--muted-light); text-align: center; margin-top: 6px; }
+
+    /* ── Toast ──────────────────────────────────────────────────────── */
+    .toast                  { position: fixed; bottom: 24px; right: 24px; background: var(--ink2); color: #e2e8f0; font-size: 13px; padding: 10px 16px; border-radius: 10px; z-index: 100; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 320px; }
+    .toast.show             { opacity: 1; }
+    .toast.error            { background: #7f1d1d; }
+
+    /* ── Animations ─────────────────────────────────────────────────── */
+    @keyframes fadeUp  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bounce  { 0%,80%,100% { transform: scale(.7); opacity:.4; } 40% { transform: scale(1); opacity:1; } }
+
+    /* ── Scrollbar ──────────────────────────────────────────────────── */
+    .sidebar-scroll         { flex: 1; overflow-y: auto; padding: 0 0 8px; }
+
+    /* ── Responsive collapsible sections ────────────────────────────── */
+    details > summary       { cursor: pointer; list-style: none; }
+    details > summary::marker { display: none; }
+    details > summary::-webkit-details-marker { display: none; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ════════════════════════════════════════════════════════════════ SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div>
+          <div class="logo-text">StatWise Lab</div>
+          <div class="logo-sub">gemini-2.5-flash</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-scroll">
+
+      <!-- Dataset section -->
+      <div class="sidebar-section" style="padding-top:14px">
+        <div class="sidebar-label">Dataset</div>
+
+        <div id="dataset-empty" class="dataset-card empty" onclick="document.getElementById('file-input').click()">
+          <svg style="width:20px;height:20px;margin-bottom:6px;stroke:currentColor;fill:none;display:block;margin-left:auto;margin-right:auto" viewBox="0 0 24 24" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Click to upload<br><span style="font-size:10px;font-family:var(--mono)">.csv · .xlsx · .xls · .sav · .dta</span>
+        </div>
+
+        <div id="dataset-loaded" class="dataset-card" style="display:none">
+          <div class="dataset-filename" id="ds-filename">—</div>
+          <div class="dataset-meta" id="ds-meta">—</div>
+          <div id="ds-badges" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"></div>
+        </div>
+
+        <input type="file" id="file-input" accept=".csv,.xlsx,.xls,.sav,.dta" />
+      </div>
+
+      <!-- Research objective -->
+      <div class="sidebar-section" style="padding-top:10px" id="objective-section" style="display:none">
+        <div class="sidebar-label">Research Objective</div>
+        <div class="objective-box">
+          <div class="objective-label">Set objective</div>
+          <div class="objective-text" id="objective-text">Not set yet</div>
+        </div>
+      </div>
+
+      <!-- Cleaning log -->
+      <div class="sidebar-section" style="padding-top:10px" id="cleaning-section" style="display:none">
+        <details>
+          <summary>
+            <div class="sidebar-label" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between">
+              Cleaning Log <span id="cleaning-count" class="badge-green" style="font-size:9px;padding:1px 5px;border-radius:10px">0</span>
+            </div>
+          </summary>
+          <ul class="cleaning-list" id="cleaning-list"></ul>
+        </details>
+      </div>
+
+      <!-- Quality warnings -->
+      <div class="sidebar-section" style="padding-top:10px" id="warnings-section" style="display:none">
+        <details>
+          <summary>
+            <div class="sidebar-label" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between">
+              Quality Warnings <span id="warnings-count" class="badge-amber" style="font-size:9px;padding:1px 5px;border-radius:10px">0</span>
+            </div>
+          </summary>
+          <ul class="warning-list" id="warning-list"></ul>
+        </details>
+      </div>
+
+      <!-- Columns -->
+      <div class="sidebar-section" style="padding-top:10px" id="columns-section" style="display:none">
+        <details>
+          <summary>
+            <div class="sidebar-label" style="cursor:pointer">Dataset Columns ▾</div>
+          </summary>
+          <div id="columns-list" style="margin-top:6px;display:flex;flex-direction:column;gap:3px"></div>
+        </details>
+      </div>
+
+    </div><!-- /sidebar-scroll -->
+
+    <div class="sidebar-actions">
+      <label class="btn btn-primary btn-full" style="cursor:pointer">
+        <svg style="width:14px;height:14px;stroke:white;fill:none" viewBox="0 0 24 24" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload Dataset
+        <input type="file" id="file-input2" accept=".csv,.xlsx,.xls,.sav,.dta" style="display:none" />
+      </label>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-ghost" style="flex:1;font-size:11px" onclick="resetChat()">Clear Chat</button>
+        <button class="btn btn-danger" style="flex:1;font-size:11px" onclick="resetAll()">Reset All</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ══════════════════════════════════════════════════════════════════ MAIN -->
+  <div class="main">
+
+    <!-- Header -->
+    <div class="chat-header">
+      <div>
+        <div class="chat-title">Analysis Chat</div>
+        <div class="chat-meta" id="header-meta">No dataset loaded</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="model-badge">gemini-2.5-flash</span>
+        <span class="model-badge" id="status-badge" style="color:var(--green);border-color:#a7f3d0;background:#ecfdf5">● Ready</span>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="messages" id="messages">
+      <div class="messages-empty" id="empty-state">
+        <svg style="width:48px;height:48px;stroke:var(--muted-light);fill:none;margin-bottom:16px" viewBox="0 0 24 24" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <h3>StatWise Lab</h3>
+        <p>Upload a dataset to start. The AI will ask for your research objective before any analysis begins, and remember the full context throughout your session.</p>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-area">
+      <div class="quick-chips" id="chips">
+        <span class="chip" onclick="fillInput('Is there a significant association between the two main variables?')">Test association</span>
+        <span class="chip" onclick="fillInput('Compare means across groups')">Compare groups</span>
+        <span class="chip" onclick="fillInput('What predicts the main outcome?')">Predict outcome</span>
+        <span class="chip" onclick="fillInput('Run descriptive statistics on all numeric columns')">Descriptive stats</span>
+        <span class="chip" onclick="fillInput('Show me the correlation between variables')">Correlations</span>
+        <span class="chip" onclick="fillInput('What should I do next given my research objective?')">Next steps</span>
+      </div>
+      <div class="input-row">
+        <textarea
+          id="msg-input"
+          class="input-box"
+          placeholder="Ask a research question or type your objective..."
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+      <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────────
+let sessionState = {
+  hasDataset: false,
+  objectiveSet: false,
+  thinking: false,
+};
+
+// ── Utilities ──────────────────────────────────────────────────────────────────
+
+function toast(msg, isError = false) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast show" + (isError ? " error" : "");
+  setTimeout(() => { el.className = "toast"; }, 3500);
+}
+
+function setStatus(text, color = "var(--green)") {
+  const el = document.getElementById("status-badge");
+  el.textContent = "● " + text;
+  el.style.color = color;
+}
+
+function autoResize(el) {
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 150) + "px";
+}
+
+function scrollToBottom() {
+  const m = document.getElementById("messages");
+  m.scrollTop = m.scrollHeight;
+}
+
+function clearDatasetUi() {
+  sessionState.hasDataset = false;
+  sessionState.objectiveSet = false;
+
+  document.getElementById("dataset-empty").style.display = "block";
+  document.getElementById("dataset-loaded").style.display = "none";
+  document.getElementById("ds-filename").textContent = "—";
+  document.getElementById("ds-meta").textContent = "—";
+  document.getElementById("ds-badges").innerHTML = "";
+  document.getElementById("header-meta").textContent = "No dataset loaded";
+  document.getElementById("objective-section").style.display = "none";
+  document.getElementById("objective-text").textContent = "Not set yet";
+  document.getElementById("cleaning-section").style.display = "none";
+  document.getElementById("warnings-section").style.display = "none";
+  document.getElementById("columns-section").style.display = "none";
+  document.getElementById("cleaning-list").innerHTML = "";
+  document.getElementById("warning-list").innerHTML = "";
+  document.getElementById("columns-list").innerHTML = "";
+}
+
+async function fetchSessionInfo() {
+  const resp = await fetch("/session-info");
+  return resp.json();
+}
+
+function applySessionInfo(info) {
+  if (!info.has_dataset) {
+    clearDatasetUi();
+    return;
+  }
+
+  sessionState.hasDataset = true;
+  document.getElementById("dataset-empty").style.display = "none";
+  document.getElementById("dataset-loaded").style.display = "block";
+  document.getElementById("ds-filename").textContent = info.filename || "—";
+  document.getElementById("ds-meta").textContent =
+    `${(info.n_rows || 0).toLocaleString()} rows`;
+  document.getElementById("header-meta").textContent =
+    `${info.filename} · ${(info.n_rows || 0).toLocaleString()} rows`;
+  document.getElementById("objective-section").style.display = "block";
+  document.getElementById("empty-state") && document.getElementById("empty-state").remove();
+
+  if (info.research_objective) {
+    sessionState.objectiveSet = true;
+    document.getElementById("objective-text").textContent = info.research_objective;
+  } else {
+    sessionState.objectiveSet = false;
+    document.getElementById("objective-text").textContent = "Not set yet";
+  }
+
+  if (info.cleaning_log && info.cleaning_log.length > 0) {
+    document.getElementById("cleaning-section").style.display = "block";
+    document.getElementById("cleaning-count").textContent = info.cleaning_log.length;
+    document.getElementById("cleaning-list").innerHTML =
+      info.cleaning_log.map(l => `<li>${l}</li>`).join("");
+  } else {
+    document.getElementById("cleaning-section").style.display = "none";
+    document.getElementById("cleaning-list").innerHTML = "";
+  }
+
+  if (info.quality_warnings && info.quality_warnings.length > 0) {
+    document.getElementById("warnings-section").style.display = "block";
+    document.getElementById("warnings-count").textContent = info.quality_warnings.length;
+    document.getElementById("warning-list").innerHTML =
+      info.quality_warnings.map(w => `<li>${w}</li>`).join("");
+  } else {
+    document.getElementById("warnings-section").style.display = "none";
+    document.getElementById("warning-list").innerHTML = "";
+  }
+}
+
+function fillInput(text) {
+  const el = document.getElementById("msg-input");
+  el.value = text;
+  el.focus();
+  autoResize(el);
+}
+
+function handleKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function fmtNum(n) {
+  if (n === null || n === undefined) return "—";
+  return parseFloat(n).toFixed(4);
+}
+
+function fmtP(p) {
+  if (p === null || p === undefined) return "—";
+  if (p < 0.001) return "< 0.001";
+  return parseFloat(p).toFixed(3);
+}
+
+function isSig(p) {
+  return typeof p === "number" && p < 0.05;
+}
+
+// ── Simple markdown renderer for conversational replies ───────────────────────
+function renderMarkdown(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/`(.+?)`/g, "<code>$1</code>")
+    .replace(/^• (.+)$/gm, "<li>$1</li>")
+    .replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>")
+    .replace(/\n\n/g, "</p><p>")
+    .replace(/\n/g, "<br>");
+}
+
+// ── File upload ────────────────────────────────────────────────────────────────
+["file-input", "file-input2"].forEach(id => {
+  document.getElementById(id).addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (file) handleUpload(file);
+    this.value = "";
+  });
+});
+
+async function handleUpload(file) {
+  setStatus("Uploading…", "var(--amber)");
+  toast("Uploading and analysing dataset…");
+
+  const form = new FormData();
+  form.append("file", file);
+
+  try {
+    const resp = await fetch("/upload", { method: "POST", body: form });
+    const data = await resp.json();
+
+    if (!data.ok) {
+      toast(data.error, true);
+      setStatus("Ready");
+      return;
+    }
+
+    // Update sidebar
+    document.getElementById("dataset-empty").style.display = "none";
+    document.getElementById("dataset-loaded").style.display = "block";
+    document.getElementById("ds-filename").textContent = data.filename;
+    document.getElementById("ds-meta").textContent = `${data.n_rows.toLocaleString()} rows · ${data.columns.length} columns`;
+    document.getElementById("header-meta").textContent = `${data.filename} · ${data.n_rows.toLocaleString()} rows`;
+
+    // Badges
+    const badges = document.getElementById("ds-badges");
+    badges.innerHTML = "";
+    if (data.quality_warnings && data.quality_warnings.length > 0) {
+      badges.innerHTML += `<span class="dataset-badge badge-amber">⚠ ${data.quality_warnings.length} warning(s)</span>`;
+    } else {
+      badges.innerHTML += `<span class="dataset-badge badge-green">✓ Clean</span>`;
+    }
+
+    // Cleaning log
+    if (data.cleaning_log && data.cleaning_log.length > 0) {
+      document.getElementById("cleaning-section").style.display = "block";
+      document.getElementById("cleaning-count").textContent = data.cleaning_log.length;
+      const list = document.getElementById("cleaning-list");
+      list.innerHTML = data.cleaning_log.map(l => `<li>${l}</li>`).join("");
+    }
+
+    // Quality warnings
+    if (data.quality_warnings && data.quality_warnings.length > 0) {
+      document.getElementById("warnings-section").style.display = "block";
+      document.getElementById("warnings-count").textContent = data.quality_warnings.length;
+      const list = document.getElementById("warning-list");
+      list.innerHTML = data.quality_warnings.map(w => `<li>${w}</li>`).join("");
+    }
+
+    // Columns list
+    if (data.columns && data.columns.length > 0) {
+      document.getElementById("columns-section").style.display = "block";
+      const cl = document.getElementById("columns-list");
+      cl.innerHTML = data.columns.map(c =>
+        `<div style="font-size:11px;font-family:var(--mono);color:var(--ink3);background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c}</div>`
+      ).join("");
+    }
+
+    sessionState.hasDataset = true;
+    document.getElementById("objective-section").style.display = "block";
+    document.getElementById("empty-state").remove();
+
+    // Show assistant message asking for objective
+    if (data.assistant_message) {
+      appendAssistantBubble(data.assistant_message);
+    }
+
+    setStatus("Ready");
+    toast(`Loaded ${data.filename} (${data.n_rows.toLocaleString()} rows)`);
+
+  } catch (err) {
+    toast("Upload failed: " + err.message, true);
+    setStatus("Error", "var(--red)");
+  }
+}
+
+// ── Send message ───────────────────────────────────────────────────────────────
+async function sendMessage() {
+  const input = document.getElementById("msg-input");
+  const message = input.value.trim();
+  if (!message || sessionState.thinking) return;
+
+  try {
+    const info = await fetchSessionInfo();
+    if (!info.has_dataset && sessionState.hasDataset) {
+      applySessionInfo(info);
+      toast("The server was restarted and forgot the uploaded dataset. Please upload it again.", true);
+      return;
+    }
+  } catch {}
+
+  input.value = "";
+  autoResize(input);
+  document.getElementById("send-btn").disabled = true;
+
+  // Append user bubble
+  appendUserBubble(message);
+
+  // Show thinking indicator
+  const thinkId = appendThinking();
+  sessionState.thinking = true;
+  setStatus("Thinking…", "var(--amber)");
+
+  try {
+    const resp = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    const data = await resp.json();
+
+    removeThinking(thinkId);
+
+    if (!data.ok) {
+      appendAssistantBubble("⚠ " + (data.error || "Something went wrong."));
+    } else if (data.type === "objective_set") {
+      // Update sidebar objective
+      document.getElementById("objective-text").textContent = data.objective || message;
+      sessionState.objectiveSet = true;
+      appendAssistantBubble(data.message);
+    } else if (data.type === "analysis") {
+      appendAnalysisResult(data);
+    } else {
+      // Conversational
+      appendAssistantBubble(data.message);
+    }
+
+    setStatus("Ready");
+  } catch (err) {
+    removeThinking(thinkId);
+    appendAssistantBubble("⚠ Network error: " + err.message);
+    setStatus("Error", "var(--red)");
+  } finally {
+    sessionState.thinking = false;
+    document.getElementById("send-btn").disabled = false;
+    document.getElementById("msg-input").focus();
+  }
+}
+
+// ── Message renderers ──────────────────────────────────────────────────────────
+
+function appendUserBubble(text) {
+  const container = document.getElementById("messages");
+  container.insertAdjacentHTML("beforeend", `
+    <div class="msg user">
+      <div class="msg-avatar">U</div>
+      <div class="msg-body">
+        <div class="msg-label">You</div>
+        <div class="bubble">${escHtml(text)}</div>
+      </div>
+    </div>
+  `);
+  scrollToBottom();
+}
+
+function appendAssistantBubble(text) {
+  const container = document.getElementById("messages");
+  container.insertAdjacentHTML("beforeend", `
+    <div class="msg assistant">
+      <div class="msg-avatar">SW</div>
+      <div class="msg-body">
+        <div class="msg-label">StatWise AI</div>
+        <div class="bubble">${renderMarkdown(escHtml(text))}</div>
+      </div>
+    </div>
+  `);
+  scrollToBottom();
+}
+
+function appendThinking() {
+  const id = "think-" + Date.now();
+  const container = document.getElementById("messages");
+  container.insertAdjacentHTML("beforeend", `
+    <div class="msg assistant" id="${id}">
+      <div class="msg-avatar">SW</div>
+      <div class="msg-body">
+        <div class="msg-label">StatWise AI</div>
+        <div class="bubble" style="padding:8px 14px">
+          <div class="thinking">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `);
+  scrollToBottom();
+  return id;
+}
+
+function removeThinking(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function appendAnalysisResult(data) {
+  const stat = data.stat_result || {};
+  const interp = data.interpretation || {};
+  const rec = data.recommendation || {};
+  const sig = isSig(stat.p_value);
+  const hasInferentialMetrics = stat.p_value !== null && stat.p_value !== undefined;
+  const descriptiveTable = stat.additional && stat.additional.descriptive_table
+    ? stat.additional.descriptive_table
+    : null;
+
+  // Build charts HTML
+  let chartsHtml = "";
+  if (data.charts && data.charts.length > 0) {
+    const gridClass = data.charts.length === 1 ? "charts-grid single" : "charts-grid";
+    chartsHtml = `
+      <div>
+        <div class="section-label">Charts</div>
+        <div class="${gridClass}">
+          ${data.charts.map(c => `
+            <div class="chart-wrap">
+              <div class="chart-title-bar">${escHtml(c.title)} · ${escHtml(c.type)}</div>
+              <img src="data:image/png;base64,${c.b64}" alt="${escHtml(c.title)}" />
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  // Confidence interval
+  let ciHtml = "";
+  if (hasInferentialMetrics && stat.confidence_interval) {
+    ciHtml = `
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:12px">
+        <span class="section-label" style="margin:0;margin-right:8px">95% CI</span>
+        <span style="font-family:var(--mono);color:var(--ink3)">[${fmtNum(stat.confidence_interval[0])}, ${fmtNum(stat.confidence_interval[1])}]</span>
+      </div>
+    `;
+  }
+
+  let descriptiveHtml = "";
+  if (descriptiveTable) {
+    descriptiveHtml = `
+      <div>
+        <div class="section-label">Descriptive Summary</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+          ${Object.entries(descriptiveTable).map(([col, values]) => `
+            <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+              <div style="font-weight:700;color:var(--ink);margin-bottom:8px">${escHtml(col)}</div>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12px;color:var(--ink3)">
+                <span>n</span><span style="font-family:var(--mono)">${escHtml(values.n)}</span>
+                <span>Missing</span><span style="font-family:var(--mono)">${escHtml(values.missing)}</span>
+                <span>Mean</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.mean))}</span>
+                <span>SD</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.std))}</span>
+                <span>Min</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.min))}</span>
+                <span>25%</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.q25))}</span>
+                <span>Median</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.median))}</span>
+                <span>75%</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.q75))}</span>
+                <span>Max</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.max))}</span>
+                <span>Skewness</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.skewness))}</span>
+                <span>Kurtosis</span><span style="font-family:var(--mono)">${escHtml(fmtNum(values.kurtosis))}</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  // Next steps — make them clickable
+  let nextHtml = "";
+  if (interp.next_steps && interp.next_steps.length > 0) {
+    const items = interp.next_steps.map(s =>
+      `<div class="next-steps-li" onclick="fillInput('${s.replace(/'/g, "\\'")}')">${escHtml(s)}</div>`
+    ).join("");
+    nextHtml = `
+      <div>
+        <div class="section-label">Suggested Next Steps (click to run)</div>
+        <div class="next-steps-box" style="padding:8px">${items}</div>
+      </div>
+    `;
+  }
+
+  // Limitations
+  let limHtml = "";
+  if (interp.limitations && interp.limitations.length > 0) {
+    limHtml = `
+      <div>
+        <div class="section-label">Limitations</div>
+        <div class="limitations-box"><ul>${interp.limitations.map(l => `<li>${escHtml(l)}</li>`).join("")}</ul></div>
+      </div>
+    `;
+  }
+
+  // Warnings from stat test
+  let warnHtml = "";
+  if (stat.warnings && stat.warnings.length > 0) {
+    warnHtml = stat.warnings.map(w =>
+      `<div style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:7px;padding:6px 10px">⚠ ${escHtml(w)}</div>`
+    ).join("");
+  }
+
+  // Code used — prefer full generated code over the short code_used snippet
+  let codeHtml = "";
+  const fullCode = data.code || stat.code_used;
+  if (fullCode) {
+    codeHtml = `
+      <details>
+        <summary><button class="reasoning-toggle">▶ Code executed</button></summary>
+        <div class="code-block" style="margin-top:6px;white-space:pre-wrap;word-break:break-all">${escHtml(fullCode)}</div>
+      </details>
+    `;
+  }
+
+  const container = document.getElementById("messages");
+  container.insertAdjacentHTML("beforeend", `
+    <div class="msg assistant">
+      <div class="msg-avatar">SW</div>
+      <div class="msg-body" style="max-width:90%">
+        <div class="msg-label">StatWise AI</div>
+        <div class="result-card">
+
+          <div class="result-header">
+            <div class="result-test-name">
+              <svg style="width:14px;height:14px;stroke:var(--blue);fill:none;flex-shrink:0" viewBox="0 0 24 24" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              ${escHtml(stat.test_name || rec.test_name || "Analysis Result")}
+            </div>
+            ${hasInferentialMetrics ? `
+            <span class="sig-badge ${sig ? 'sig' : 'not-sig'}">
+              <span style="width:6px;height:6px;border-radius:50%;background:${sig ? 'var(--green)' : 'var(--red)'}"></span>
+              ${sig ? "Significant" : "Not Significant"}
+            </span>
+            ` : `
+            <span class="sig-badge" style="background:var(--bg2);color:var(--muted);border:1px solid var(--border)">
+              Summary
+            </span>
+            `}
+          </div>
+
+          <div class="result-body">
+
+            <!-- Stats grid -->
+            ${hasInferentialMetrics ? `
+            <div class="stats-grid">
+              <div class="stat-cell">
+                <div class="stat-label">Statistic</div>
+                <div class="stat-value">${fmtNum(stat.statistic)}</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">p-value</div>
+                <div class="stat-value ${sig ? 'sig' : ''}">${fmtP(stat.p_value)}</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">${escHtml(stat.effect_size_label || "Effect Size")}</div>
+                <div class="stat-value">${fmtNum(stat.effect_size)}</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">N</div>
+                <div class="stat-value">${stat.sample_size ? stat.sample_size.toLocaleString() : "—"}</div>
+              </div>
+            </div>
+            ` : ""}
+
+            ${ciHtml}
+            ${warnHtml}
+            ${descriptiveHtml}
+
+            <!-- Plain English -->
+            <div>
+              <div class="section-label">Plain English</div>
+              <div class="plain-english">${escHtml(interp.plain_english || "")}</div>
+            </div>
+
+            <!-- Effect size interpretation -->
+            ${interp.effect_interpretation ? `
+            <div style="font-size:12px;color:var(--muted);background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:7px 12px">
+              <strong>Effect size:</strong> ${escHtml(interp.effect_interpretation)}
+            </div>` : ""}
+
+            ${chartsHtml}
+
+            <!-- APA paragraph -->
+            <div>
+              <div class="section-label">APA Results Paragraph</div>
+              <div class="apa-box">${escHtml(interp.apa_paragraph || "")}</div>
+            </div>
+
+            ${limHtml}
+            ${nextHtml}
+
+            <!-- Reasoning (collapsible) -->
+            <details>
+              <summary><button class="reasoning-toggle">▶ Why this test was chosen</button></summary>
+              <div class="reasoning-text">${escHtml(rec.reasoning || "")}</div>
+            </details>
+
+            ${codeHtml}
+
+          </div><!-- /result-body -->
+        </div><!-- /result-card -->
+      </div>
+    </div>
+  `);
+  scrollToBottom();
+}
+
+// ── Reset ──────────────────────────────────────────────────────────────────────
+
+async function resetChat() {
+  await fetch("/reset-chat", { method: "POST" });
+  document.getElementById("messages").innerHTML = "";
+  sessionState.objectiveSet = false;
+  document.getElementById("objective-text").textContent = "Not set yet";
+  // Re-show objective prompt if dataset loaded
+  if (sessionState.hasDataset) {
+    try {
+      const info = await (await fetch("/session-info")).json();
+      if (info.has_dataset) {
+        appendAssistantBubble("Chat cleared. Please state your research objective again to continue.");
+      }
+    } catch {}
+  }
+  toast("Chat cleared.");
+}
+
+async function resetAll() {
+  await fetch("/reset", { method: "POST" });
+  location.reload();
+}
+
+// ── HTML escaping ──────────────────────────────────────────────────────────────
+function escHtml(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// ── Load session state on page load ───────────────────────────────────────────
+(async function init() {
+  try {
+    const info = await fetchSessionInfo();
+    applySessionInfo(info);
+  } catch {}
+})();
+</script>
+</body>
+</html>
