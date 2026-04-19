@@ -82,6 +82,7 @@ def _raise_llm_error(exc: Exception) -> None:
     raise exc
 
 
+
 # ── Core call ──────────────────────────────────────────────────────────────────
 
 def _call(messages: list[dict], temperature: float = 0.1, max_tokens: int = 2048) -> str:
